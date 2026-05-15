@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="et">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mis helilooja sa oled?</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --ink: #1a1008;
+    --sepia: #5a3e1b;
+    --gold: #b8832a;
+    --gold-light: #d4a94e;
+    --parchment: #f5ead6;
+    --parchment-dark: #e8d5b0;
+    --cream: #fdf8f0;
+    --staff: rgba(90,62,27,0.15);
+  }
+
+  body {
+    background-color: var(--parchment);
+    font-family: 'Cormorant Garamond', serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+  }
+
+  /* Sheet music background lines */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 28px,
+        var(--staff) 28px,
+        var(--staff) 29px
+      );
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Decorative corner ornaments */
+  body::after {
+    content: '𝄞';
+    position: fixed;
+    top: 24px;
+    left: 28px;
+    font-size: 80px;
+    color: rgba(184,131,42,0.12);
+    font-family: serif;
+    pointer-events: none;
+    z-index: 0;
+    line-height: 1;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 40px 20px 60px;
+  }
+
+  /* ─── START SCREEN ─── */
+  #start-screen {
+    text-align: center;
+    animation: fadeUp 0.8s ease both;
+  }
+
+  .treble-clef {
+    font-size: 72px;
+    line-height: 1;
+    margin-bottom: 12px;
+    display: block;
+    filter: drop-shadow(0 2px 8px rgba(184,131,42,0.3));
+  }
+
+  #start-screen h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(28px, 6vw, 42px);
+    color: var(--ink);
+    font-weight: 700;
+    line-height: 1.2;
+    margin-bottom: 12px;
+  }
+
+  #start-screen h1 em {
+    display: block;
+    font-style: italic;
+    color: var(--gold);
+  }
+
+  .intro-text {
+    font-size: 17px;
+    color: var(--sepia);
+    line-height: 1.7;
+    max-width: 400px;
+    margin: 0 auto 36px;
+    font-style: italic;
+    font-weight: 300;
+  }
+
+  .ornament {
+    color: var(--gold);
+    margin: 0 8px;
+    font-size: 14px;
+  }
+
+  .start-btn {
+    background: var(--ink);
+    color: var(--parchment);
+    border: none;
+    padding: 16px 44px;
+    font-family: 'Playfair Display', serif;
+    font-size: 17px;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    position: relative;
+    transition: transform 0.2s, box-shadow 0.2s;
+    border-radius: 2px;
+  }
+
+  .start-btn::before {
+    content: '';
+    position: absolute;
+    inset: 4px;
+    border: 1px solid rgba(212,169,78,0.4);
+    pointer-events: none;
+    border-radius: 1px;
+  }
+
+  .start-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(26,16,8,0.2);
+  }
+
+  .composers-grid {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 40px;
+    opacity: 0.6;
+  }
+
+  .composer-chip {
+    font-size: 11px;
+    color: var(--sepia);
+    padding: 3px 10px;
+    border: 1px solid var(--parchment-dark);
+    border-radius: 20px;
+    font-style: italic;
+  }
+
+  /* ─── QUIZ SCREEN ─── */
+  #quiz-screen {
+    display: none;
+    animation: fadeUp 0.5s ease both;
+  }
+
+  .quiz-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+  }
+
+  .progress-label {
+    font-size: 13px;
+    color: var(--sepia);
+    letter-spacing: 0.05em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .progress-label span {
+    font-family: 'Playfair Display', serif;
+    font-size: 16px;
+    color: var(--gold);
+  }
+
+  .progress-bar-track {
+    flex: 1;
+    height: 3px;
+    background: var(--parchment-dark);
+    margin: 0 20px;
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .progress-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--gold), var(--gold-light));
+    border-radius: 2px;
+    transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+    width: 0%;
+  }
+
+  .question-card {
+    background: var(--cream);
+    border: 1px solid var(--parchment-dark);
+    border-radius: 4px;
+    padding: 32px 28px 24px;
+    box-shadow: 0 4px 32px rgba(26,16,8,0.08), inset 0 1px 0 rgba(255,255,255,0.8);
+    position: relative;
+  }
+
+  .question-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--gold), var(--gold-light), var(--gold));
+    border-radius: 4px 4px 0 0;
+  }
+
+  .question-text {
+    font-family: 'Playfair Display', serif;
+    font-size: 20px;
+    color: var(--ink);
+    line-height: 1.45;
+    margin-bottom: 24px;
+    font-weight: 400;
+  }
+
+  .options-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .option-btn {
+    background: var(--parchment);
+    border: 1px solid var(--parchment-dark);
+    border-radius: 3px;
+    padding: 14px 18px;
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 16px;
+    color: var(--sepia);
+    text-align: left;
+    cursor: pointer;
+    line-height: 1.4;
+    transition: all 0.2s ease;
+    position: relative;
+    padding-left: 42px;
+  }
+
+  .option-btn::before {
+    content: attr(data-letter);
+    position: absolute;
+    left: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-family: 'Playfair Display', serif;
+    font-size: 12px;
+    color: var(--gold);
+    font-weight: 700;
+    letter-spacing: 0.05em;
+  }
+
+  .option-btn:hover {
+    background: var(--parchment-dark);
+    border-color: var(--gold);
+    color: var(--ink);
+    transform: translateX(3px);
+  }
+
+  .option-btn.selected {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--cream);
+  }
+
+  .option-btn.selected::before {
+    color: var(--gold-light);
+  }
+
+  /* ─── RESULT SCREEN ─── */
+  #result-screen {
+    display: none;
+    animation: fadeUp 0.7s ease both;
+  }
+
+  .result-card {
+    background: var(--cream);
+    border: 1px solid var(--parchment-dark);
+    border-radius: 4px;
+    padding: 40px 32px 36px;
+    box-shadow: 0 4px 32px rgba(26,16,8,0.1);
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .result-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 4px;
+    background: linear-gradient(90deg, var(--gold), var(--gold-light), var(--gold));
+  }
+
+  .result-watermark {
+    position: absolute;
+    bottom: -20px;
+    right: -10px;
+    font-size: 140px;
+    color: rgba(184,131,42,0.05);
+    font-family: serif;
+    pointer-events: none;
+    line-height: 1;
+  }
+
+  .result-emoji {
+    font-size: 56px;
+    display: block;
+    margin-bottom: 16px;
+    line-height: 1;
+    animation: pop 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) 0.3s both;
+  }
+
+  .result-label {
+    font-size: 11px;
+    color: var(--gold);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+    font-family: 'Cormorant Garamond', serif;
+    font-weight: 400;
+  }
+
+  .result-name {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(26px, 5vw, 36px);
+    color: var(--ink);
+    font-weight: 700;
+    margin-bottom: 4px;
+    line-height: 1.2;
+  }
+
+  .result-dates {
+    font-size: 15px;
+    color: var(--gold);
+    font-style: italic;
+    margin-bottom: 24px;
+    font-weight: 300;
+  }
+
+  .result-divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+
+  .result-divider::before,
+  .result-divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--parchment-dark);
+  }
+
+  .result-divider span {
+    color: var(--gold);
+    font-size: 18px;
+  }
+
+  .result-desc {
+    font-size: 17px;
+    color: var(--sepia);
+    line-height: 1.75;
+    text-align: left;
+    margin-bottom: 28px;
+    font-weight: 300;
+    font-style: italic;
+  }
+
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+    margin-bottom: 32px;
+  }
+
+  .tag {
+    background: transparent;
+    border: 1px solid var(--gold);
+    color: var(--gold);
+    font-size: 12px;
+    padding: 5px 16px;
+    border-radius: 20px;
+    font-family: 'Cormorant Garamond', serif;
+    letter-spacing: 0.05em;
+  }
+
+  .restart-btn {
+    background: transparent;
+    border: 1px solid var(--ink);
+    color: var(--ink);
+    padding: 13px 36px;
+    font-family: 'Playfair Display', serif;
+    font-size: 15px;
+    cursor: pointer;
+    letter-spacing: 0.06em;
+    border-radius: 2px;
+    transition: all 0.2s;
+    position: relative;
+  }
+
+  .restart-btn:hover {
+    background: var(--ink);
+    color: var(--cream);
+  }
+
+  /* ─── ANIMATIONS ─── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes pop {
+    from { opacity: 0; transform: scale(0.5); }
+    to   { opacity: 1; transform: scale(1); }
+  }
+
+  .screen-exit {
+    animation: fadeOut 0.3s ease forwards;
+  }
+
+  @keyframes fadeOut {
+    to { opacity: 0; transform: translateY(-10px); }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- START -->
+  <div id="start-screen">
+    <span class="treble-clef">𝄞</span>
+    <h1>Mis helilooja<br><em>sa oled?</em></h1>
+    <p class="intro-text">
+      <span class="ornament">✦</span>
+      Vasta kümnele küsimusele ja avasta,<br>milline 19. sajandi helilooja on sinu hingesugulane.
+      <span class="ornament">✦</span>
+    </p>
+    <button class="start-btn" onclick="startQuiz()">Alusta ›</button>
+    <div class="composers-grid" id="composer-names"></div>
+  </div>
+
+  <!-- KÜSIMUSED -->
+  <div id="quiz-screen">
+    <div class="quiz-header">
+      <div class="progress-label"><span id="q-num">1</span> / 10</div>
+      <div class="progress-bar-track">
+        <div class="progress-bar-fill" id="prog-bar"></div>
+      </div>
+      <div class="progress-label" style="color:var(--gold);font-style:italic" id="q-category"></div>
+    </div>
+    <div class="question-card">
+      <h2 class="question-text" id="q-text"></h2>
+      <div class="options-list" id="options-container"></div>
+    </div>
+  </div>
+
+  <!-- TULEMUS -->
+  <div id="result-screen">
+    <div class="result-card">
+      <div class="result-watermark" id="res-watermark"></div>
+      <span class="result-emoji" id="res-emoji"></span>
+      <div class="result-label">Sinu hingesugulane on</div>
+      <h2 class="result-name" id="res-name"></h2>
+      <div class="result-dates" id="res-dates"></div>
+      <div class="result-divider"><span>✦</span></div>
+      <p class="result-desc" id="res-desc"></p>
+      <div class="tags" id="res-tags"></div>
+      <button class="restart-btn" onclick="restartQuiz()">↺ &nbsp;Tee uuesti</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+var questions = [
+  {
+    text: "Kuidas suhtud suurtesse unistustesse?",
+    options: [
+      { text: "Unistan tohutult, aga reaalsus mureneb mu käes", scores: { schubert: 2, schumann: 1 } },
+      { text: "Unistan ja võitlen selle nimel igas olukorras", scores: { schumann: 2, wagner: 1 } },
+      { text: "Minu unistused on teiste jaoks liiga suured – ja nii peabki olema", scores: { liszt: 2, paganini: 1 } },
+      { text: "Unistan vaikselt, nostalgiaga, selle järele mis on kadunud", scores: { chopin: 2, brahms: 1 } }
+    ]
+  },
+  {
+    text: "Milline on sinu suhe avaliku tähelepanuga?",
+    options: [
+      { text: "Armastan laval olla – publik on mu hapnik", scores: { liszt: 2, paganini: 2 } },
+      { text: "Eelistan väikest intiimsust, mitte suuri saale", scores: { schubert: 2, clara: 1 } },
+      { text: "Tähelepanu on vajalik mu missiooni täitmiseks", scores: { wagner: 2, verdi: 1 } },
+      { text: "Suhtun sellesse ambivalentselt – hingan sisse, aga ka põgenen", scores: { chopin: 2, tshaikovski: 1 } }
+    ]
+  },
+  {
+    text: "Mis motiveerib sind looma või tegutsema?",
+    options: [
+      { text: "Armastus ja tunded, mis on liiga suured, et neid kinni hoida", scores: { schubert: 2, schumann: 2 } },
+      { text: "Soov tõestada, et piirid on ületatavad", scores: { paganini: 2, liszt: 1 } },
+      { text: "Isamaalisus ja kuuluvustunne", scores: { chopin: 2, verdi: 1 } },
+      { text: "Ideaalide eest võitlemine, muutuse tegemine", scores: { wagner: 2, schumann: 1 } }
+    ]
+  },
+  {
+    text: "Kuidas suhtud reeglitesse?",
+    options: [
+      { text: "Vanad vormid tuleb purustada!", scores: { wagner: 3, schumann: 1 } },
+      { text: "Traditsioon on vundament, millele ehitada", scores: { brahms: 3, verdi: 1 } },
+      { text: "Reeglid on olemas selleks, et neid geniaalselt eirata", scores: { paganini: 2, liszt: 2 } },
+      { text: "Tähtsam on tunne, mitte vorm", scores: { schubert: 2, chopin: 1 } }
+    ]
+  },
+  {
+    text: "Milline keskkond inspireerib sind?",
+    options: [
+      { text: "Salongid ja aristokraatlik seltskond", scores: { chopin: 2, clara: 2 } },
+      { text: "Suur lava, ooper, dramaatiline atmosfäär", scores: { wagner: 2, verdi: 2 } },
+      { text: "Looduse vaikus ja üksindus", scores: { schubert: 2, brahms: 2 } },
+      { text: "Rahvahulk ja aplaus", scores: { liszt: 2, paganini: 1 } }
+    ]
+  },
+  {
+    text: "Mis on sinu suurim tugevus?",
+    options: [
+      { text: "Virtuoosne oskus – teen asju mida teised ei suuda ette kujutadagi", scores: { paganini: 3, liszt: 2 } },
+      { text: "Tundelisus – loon tundeid sõnadeta", scores: { schubert: 3, tshaikovski: 1 } },
+      { text: "Intellekt – näen muusikat sügavamalt kui teised", scores: { brahms: 2, schumann: 2 } },
+      { text: "Tugev iseloom ja tahe", scores: { clara: 3, verdi: 1 } }
+    ]
+  },
+  {
+    text: "Kuidas oled suhelnud armastusega?",
+    options: [
+      { text: "Armumine on mulle nagu haigus – intensiivne ja valusalt ilus", scores: { schumann: 2, schubert: 1 } },
+      { text: "Armastan sügavalt aga olen seotud keeruliste oludega", scores: { clara: 2, chopin: 2 } },
+      { text: "Armastus on minu loomingus – pigem ideaal kui reaalsus", scores: { brahms: 2, tshaikovski: 2 } },
+      { text: "Armumine on osa minu avalikust imidžist", scores: { liszt: 2, paganini: 1 } }
+    ]
+  },
+  {
+    text: "Kuidas suhtud raskustesse?",
+    options: [
+      { text: "Vaikin ja kannatan – loon sellest ilu", scores: { schubert: 2, tshaikovski: 2 } },
+      { text: "Võitlen ägedalt, kuid see kulutab mind", scores: { schumann: 2, clara: 1 } },
+      { text: "Raskused teevad minust tugevama", scores: { verdi: 2, brahms: 1 } },
+      { text: "Raskused on mu legend – nad teevad minust müüdi", scores: { paganini: 2, wagner: 1 } }
+    ]
+  },
+  {
+    text: "Millisesse linna tunneksid end kõige paremini?",
+    options: [
+      { text: "Viin – klassika, kohvikud, koogid", scores: { schubert: 2, brahms: 2 } },
+      { text: "Pariis – elegantsus ja moodne vaimsus", scores: { chopin: 2, liszt: 1 } },
+      { text: "Bayreuth – oma maailm, oma reeglid", scores: { wagner: 3 } },
+      { text: "Kogu Euroopa on minu lava", scores: { paganini: 2, tshaikovski: 1 } }
+    ]
+  },
+  {
+    text: "Milline on sinu pärand?",
+    options: [
+      { text: "Žanr mille ma ise lõin või uuendasin", scores: { schubert: 2, wagner: 2 } },
+      { text: "Müüt – minu nimi tähendab midagi suuremat kui mina ise", scores: { paganini: 3, liszt: 1 } },
+      { text: "Teiste toetamine ja koos loomine", scores: { clara: 3, brahms: 1 } },
+      { text: "Armastatud teosed mis kuuluvad kõigile", scores: { tshaikovski: 2, verdi: 2 } }
+    ]
+  }
+];
+
+var composers = {
+  schubert: {
+    name: "Franz Schubert",
+    dates: "1797 – 1828",
+    emoji: "🍄",
+    watermark: "♪",
+    desc: "Oled romantiline hingelt ja loomuselt. Sinus on tohutu tundelisus, mis otsib väljapääsu laulude ja meloodiate kaudu. Elad intensiivselt, armutad kiiresti ja kannatad vaikselt – kuid sellest kannatusest sünnib midagi ilusat.",
+    tags: ["Tundelisus", "Laulud", "Viin", "Romantiline hing"]
+  },
+  schumann: {
+    name: "Robert Schumann",
+    dates: "1810 – 1856",
+    emoji: "📝",
+    watermark: "✍",
+    desc: "Oled idealist ja võitleja – nii elu kui ka ideede nimel. Sinus on intellekt, kirg ja vastuolulisus. Armastad sügavalt, võitled tulihingeliselt ja ei anna alla isegi siis, kui olud on su vastu.",
+    tags: ["Idealism", "Võitlusvaim", "Kirg", "Muusika ja sõna"]
+  },
+  clara: {
+    name: "Clara Schumann",
+    dates: "1819 – 1896",
+    emoji: "🎹",
+    watermark: "♩",
+    desc: "Oled tugev, visa ja talentide poolest teistest kaugelt üle – ja teed seda kõike raske ühiskondliku surve kiuste. Sinu määratleb mitte ainult anne, vaid ka tugev iseloom ja suutlikkus püsida.",
+    tags: ["Tugev iseloom", "Pioneerlus", "Püsivus", "Interpretatsioon"]
+  },
+  chopin: {
+    name: "Frédéric Chopin",
+    dates: "1810 – 1849",
+    emoji: "🌹",
+    watermark: "♫",
+    desc: "Oled poeetiline ja hellalt intensiivne – sinus on melanhooliline ilu, mis puudutab teisi erakordselt sügavalt. Elad nostalgias kodu järele, mida ei saagi enam leida, ja lood sellest igatsusest midagi puutumatut.",
+    tags: ["Nostalgia", "Elegantsus", "Salongid", "Poeetiline hing"]
+  },
+  brahms: {
+    name: "Johannes Brahms",
+    dates: "1833 – 1897",
+    emoji: "🌲",
+    watermark: "𝄢",
+    desc: "Oled põhjalik, aus ja sügav. Traditsioon pole sulle vangikoobas – see on tarkus, millele ehitad midagi kestvat. Armastad vaikselt, töötad vaevarikkalt ja usud, et suurim looming nõuab kannatlikkust.",
+    tags: ["Traditsioon", "Sügavus", "Ausus", "Kestvus"]
+  },
+  liszt: {
+    name: "Franz Liszt",
+    dates: "1811 – 1886",
+    emoji: "✨",
+    watermark: "★",
+    desc: "Oled karismaatiline, ambitsioonikas ja sütitav. Piirid on sinu jaoks väljakutsed, mitte tõkked. Laval oled sa teistsugune olend – magnetiline ja ületamatu – ning tead, et andsid maailmale midagi, mida enne sinu ei olnud.",
+    tags: ["Virtuoossus", "Karisma", "Uuendusmeelsus", "Suurejoonelisus"]
+  },
+  paganini: {
+    name: "Niccolò Paganini",
+    dates: "1782 – 1840",
+    emoji: "🎻",
+    watermark: "𝄰",
+    desc: "Oled legend – nii eluajal kui ka hiljem. Midagi sinus tõmbab ja tõukab inimesi samaaegselt. Sinu ande ümber käivad kuuldused, sest teised ei suuda seletada, kuidas see on võimalik. Oled enese enda müüt.",
+    tags: ["Legend", "Müstika", "Virtuoossus", "Müüt"]
+  },
+  wagner: {
+    name: "Richard Wagner",
+    dates: "1813 – 1883",
+    emoji: "⚡",
+    watermark: "♜",
+    desc: "Oled visionäär, kes ei tee kompromisse. Sinu jaoks pole kunst meelelahutus – see on religioon, kogemus, mis peaks muutma inimest seestpoolt. Nõuad palju nii endalt kui ka teistelt, ning see teeb sinust nii ebamugava kui ka unustamatu.",
+    tags: ["Visioon", "Kompromissitus", "Draama", "Muutja"]
+  },
+  verdi: {
+    name: "Giuseppe Verdi",
+    dates: "1813 – 1901",
+    emoji: "🎭",
+    watermark: "♛",
+    desc: "Oled südamlik ja rahvalik – lood oma kunstiga silda inimeste vahel. Patriotism, armastus ja õiglus liigutavad sind sügavalt. Sinu loomingus on midagi, mis puudutab kõiki inimesi, hoolimata nende taustast.",
+    tags: ["Patriotism", "Ooper", "Rahvalikkus", "Südamlikkus"]
+  },
+  tshaikovski: {
+    name: "Pjotr Tšaikovski",
+    dates: "1840 – 1893",
+    emoji: "🌌",
+    watermark: "❄",
+    desc: "Oled intensiivne ja salapärane – kannad endas vastuolusid, mis teevad sinu emotsionaalsest maailmast rikkaliku ja keerulise. Lood ilu, mis on samaaegselt hiilgav ja valus, ning inimesed tunnevad sinus midagi tuttavat, mida nad ise sõnadesse panna ei oska.",
+    tags: ["Intensiivsus", "Vastuolulisus", "Ilu ja valu", "Salapärasus"]
+  }
+};
+
+var currentQuestion = 0;
+var scores = {};
+
+// Populate composer names on start screen
+(function() {
+  var grid = document.getElementById('composer-names');
+  Object.values(composers).forEach(function(c) {
+    var chip = document.createElement('span');
+    chip.className = 'composer-chip';
+    chip.textContent = c.name;
+    grid.appendChild(chip);
+  });
+})();
+
+function startQuiz() {
+  Object.keys(composers).forEach(function(k) { scores[k] = 0; });
+  currentQuestion = 0;
+  document.getElementById('start-screen').classList.add('screen-exit');
+  setTimeout(function() {
+    document.getElementById('start-screen').style.display = 'none';
+    document.getElementById('quiz-screen').style.display = 'block';
+    showQuestion();
+  }, 300);
+}
+
+function showQuestion() {
+  var q = questions[currentQuestion];
+  document.getElementById('q-num').textContent = currentQuestion + 1;
+  document.getElementById('prog-bar').style.width = ((currentQuestion / questions.length) * 100) + '%';
+  document.getElementById('q-text').textContent = q.text;
+
+  var container = document.getElementById('options-container');
+  container.innerHTML = '';
+  var letters = ['A', 'B', 'C', 'D'];
+  q.options.forEach(function(opt, i) {
+    var btn = document.createElement('button');
+    btn.className = 'option-btn';
+    btn.setAttribute('data-letter', letters[i]);
+    btn.textContent = opt.text;
+    btn.onclick = function() { selectOption(btn, opt.scores); };
+    container.appendChild(btn);
+  });
+
+  // Animate card in
+  var card = document.querySelector('.question-card');
+  card.style.animation = 'none';
+  card.offsetHeight; // reflow
+  card.style.animation = 'fadeUp 0.4s ease both';
+}
+
+function selectOption(btn, optScores) {
+  // Highlight selection
+  document.querySelectorAll('.option-btn').forEach(function(b) {
+    b.classList.remove('selected');
+    b.onclick = null;
+  });
+  btn.classList.add('selected');
+
+  // Add scores
+  Object.entries(optScores).forEach(function([key, val]) {
+    scores[key] = (scores[key] || 0) + val;
+  });
+
+  setTimeout(function() {
+    currentQuestion++;
+    if (currentQuestion < questions.length) {
+      showQuestion();
+    } else {
+      showResult();
+    }
+  }, 380);
+}
+
+function showResult() {
+  document.getElementById('prog-bar').style.width = '100%';
+
+  // Find winner
+  var winner = Object.entries(scores).reduce(function(a, b) {
+    return b[1] > a[1] ? b : a;
+  })[0];
+
+  var c = composers[winner];
+
+  document.getElementById('res-emoji').textContent = c.emoji;
+  document.getElementById('res-name').textContent = c.name;
+  document.getElementById('res-dates').textContent = c.dates;
+  document.getElementById('res-desc').textContent = c.desc;
+  document.getElementById('res-watermark').textContent = c.watermark;
+
+  var tagsEl = document.getElementById('res-tags');
+  tagsEl.innerHTML = '';
+  c.tags.forEach(function(t) {
+    var span = document.createElement('span');
+    span.className = 'tag';
+    span.textContent = t;
+    tagsEl.appendChild(span);
+  });
+
+  document.getElementById('quiz-screen').style.display = 'none';
+  document.getElementById('result-screen').style.display = 'block';
+}
+
+function restartQuiz() {
+  document.getElementById('result-screen').classList.add('screen-exit');
+  setTimeout(function() {
+    document.getElementById('result-screen').style.display = 'none';
+    document.getElementById('result-screen').classList.remove('screen-exit');
+    document.getElementById('start-screen').style.display = 'block';
+    document.getElementById('start-screen').style.animation = 'none';
+    document.getElementById('start-screen').classList.remove('screen-exit');
+    document.getElementById('start-screen').offsetHeight;
+    document.getElementById('start-screen').style.animation = 'fadeUp 0.5s ease both';
+    scores = {};
+  }, 300);
+}
+</script>
+</body>
+</html>
